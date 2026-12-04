@@ -114,7 +114,7 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       if (/confirm/i.test(error.message)) return show("Conta ainda não confirmada: confirme o e-mail ou desligue \"Confirm email\" no Supabase.");
-      return show("E-mail ou senha incorretos. Se é o primeiro acesso, toque em \"Criar conta\".");
+      return show("E-mail ou senha incorretos.");
     }
     start(data.session);
   });
