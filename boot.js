@@ -49,7 +49,10 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     const email = form.email.value.trim();
     const password = form.password.value;
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return show("E-mail ou senha incorretos.");
+    if (error) {
+      if (/confirm/i.test(error.message)) return show("Conta ainda não confirmada: confirme o e-mail ou desligue \"Confirm email\" no Supabase.");
+      return show("E-mail ou senha incorretos. Se é o primeiro acesso, toque em \"Criar conta\".");
+    }
     start(data.session);
   });
 
@@ -59,7 +62,10 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     if (!email || password.length < 6) return show("Preencha o e-mail e uma senha com pelo menos 6 caracteres.");
     show("Criando conta…", true);
     const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return show("Não foi possível criar a conta: " + error.message);
+    if (error) {
+      if (/already|registered/i.test(error.message)) return show("Esse e-mail já tem conta. Use \"Entrar\".");
+      return show("Não foi possível criar a conta: " + error.message);
+    }
     if (data.session) return start(data.session);
     show("Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.", true);
   });
