@@ -19,8 +19,49 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
   form.hidden = true;
   show("Configuração pendente: falta conectar o banco de dados (Supabase).");
 } else {
+  // Sessão guardada em dois lugares (localStorage + IndexedDB): se um for limpo, o outro recupera.
+  const STORAGE_KEY = "estudai4-auth";
+  const idb = (() => {
+    let p;
+    const open = () => p ??= new Promise((res, rej) => {
+      const r = indexedDB.open("estudai-auth", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const tx = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction("kv", mode);
+        const req = fn(t.objectStore("kv"));
+        t.oncomplete = () => res(req?.result);
+        t.onerror = () => rej(t.error);
+      });
+    };
+    return {
+      get: (k) => tx("readonly", (st) => st.get(k)).catch(() => null),
+      set: (k, v) => tx("readwrite", (st) => st.put(v, k)).catch(() => {}),
+      del: (k) => tx("readwrite", (st) => st.delete(k)).catch(() => {}),
+    };
+  })();
+  const ls = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+    del: (k) => { try { localStorage.removeItem(k); } catch {} },
+  };
+  const authStorage = {
+    async getItem(k) {
+      let v = ls.get(k);
+      if (v == null) { v = (await idb.get(k)) ?? null; if (v != null) ls.set(k, v); }
+      return v;
+    },
+    async setItem(k, v) { ls.set(k, v); await idb.set(k, v); },
+    async removeItem(k) { ls.del(k); await idb.del(k); },
+  };
+  try { navigator.storage?.persist?.(); } catch {}
+
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: "estudai4-auth" },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: STORAGE_KEY, storage: authStorage },
   });
 
   let started = false;
@@ -36,12 +77,34 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     runMigration(db).catch((e) => console.warn("Migração:", e));
   }
 
-  const { data } = await supabase.auth.getSession();
-  if (data.session) {
-    start(data.session);
-  } else {
+  // Se o login for renovado a qualquer momento (ex.: a internet voltou), entra direto.
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION")) start(session);
+  });
+
+  // Ao abrir: usa a sessão salva. Se a renovação falhar por rede (4G fraco, app acordando),
+  // tenta de novo em vez de mostrar a tela de login.
+  async function restore() {
+    const hasStored = (await authStorage.getItem(STORAGE_KEY)) != null;
+    for (let i = 0; i < (hasStored ? 6 : 1); i++) {
+      const { data, error } = await supabase.auth.getSession();
+      if (data.session) return start(data.session);
+      if (!hasStored || (await authStorage.getItem(STORAGE_KEY)) == null) break; // sessão inválida de verdade
+      if (i === 0) { gate.hidden = false; form.hidden = true; show("Reconectando…", true); }
+      if (error) console.warn("Sessão:", error.message);
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+    if (started) return;
+    form.hidden = false;
     gate.hidden = false;
+    if (hasStored && (await authStorage.getItem(STORAGE_KEY)) != null) {
+      show("Sem conexão com o servidor. Verifique a internet — ou entre de novo.");
+      window.addEventListener("online", () => location.reload(), { once: true });
+    } else {
+      show("");
+    }
   }
+  await restore();
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
