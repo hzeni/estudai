@@ -73,7 +73,7 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     const services = { db, downloads, desktop: null };
     window.claude = { use: async (name) => services[name] ?? null };
     window.estudaiSignOut = async () => { await supabase.auth.signOut(); location.reload(); };
-    await import("./app.js");
+    await import("./app.js?v=20261205a");
     runMigration(db).catch((e) => console.warn("Migração:", e));
   }
 
