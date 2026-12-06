@@ -34,8 +34,11 @@
       #auth-gate .primary{background:#facc15;color:#18181b;margin-top:4px}
       #auth-gate .ghost{background:transparent;color:#a1a1aa;margin-top:8px}
       #auth-msg{min-height:18px;font-size:13px;text-align:center;margin:12px 0 0}
+      #auth-gate label.keep{display:flex;align-items:center;gap:10px;color:#d4d4d8;font-size:14px;margin:2px 0 14px;cursor:pointer;user-select:none}
+      #auth-gate label.keep input{width:20px;height:20px;margin:0;padding:0;accent-color:#facc15;flex:none}
+      #auth-gate button:disabled{opacity:.6;cursor:default}
     </style>
-    <script type="module" src="boot.js?v=20261206a"></script>
+    <script type="module" src="boot.js?v=20261206b"></script>
 
   <style rel="stylesheet" crossorigin>@import"https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap";/*!
 * Quill Editor v2.0.3
@@ -55,6 +58,7 @@
         <form id="auth-form">
           <input name="email" type="email" placeholder="E-mail" autocomplete="username" required>
           <input name="password" type="password" placeholder="Senha" autocomplete="current-password" required>
+          <label class="keep"><input name="keep" type="checkbox" checked> Permanecer conectado</label>
           <button class="primary" type="submit">Entrar</button>
           <button class="ghost" type="button" id="auth-signup" hidden>Criar conta (primeiro acesso)</button>
         </form>

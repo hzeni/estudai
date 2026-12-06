@@ -54,14 +54,29 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
     del: (k) => { try { localStorage.removeItem(k); } catch {} },
   };
+  const ss = {
+    get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} },
+    del: (k) => { try { sessionStorage.removeItem(k); } catch {} },
+  };
+  // "Permanecer conectado": marcado (padrão), a sessão fica salva no aparelho e o app
+  // entra direto nas próximas vezes; desmarcado, vale só até fechar o app/aba.
+  const LEMBRAR = "estudai4-lembrar";
+  const EMAIL = "estudai4-email";
+  const lembrar = () => ls.get(LEMBRAR) !== "0";
   const authStorage = {
     async getItem(k) {
-      let v = ls.get(k);
+      let v = ss.get(k);
+      if (v != null) return v;
+      v = ls.get(k);
       if (v == null) { v = (await idb.get(k)) ?? null; if (v != null) ls.set(k, v); }
       return v;
     },
-    async setItem(k, v) { ls.set(k, v); await idb.set(k, v); },
-    async removeItem(k) { ls.del(k); await idb.del(k); },
+    async setItem(k, v) {
+      if (lembrar()) { ss.del(k); ls.set(k, v); await idb.set(k, v); }
+      else { ss.set(k, v); ls.del(k); await idb.del(k); }
+    },
+    async removeItem(k) { ss.del(k); ls.del(k); await idb.del(k); },
   };
   try { navigator.storage?.persist?.(); } catch {}
 
@@ -159,14 +174,29 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
       show("");
     }
   }
+  // Preenche o formulário com a última escolha
+  form.keep.checked = lembrar();
+  const emailSalvo = ls.get(EMAIL);
+  if (emailSalvo && !form.email.value) form.email.value = emailSalvo;
+
   await restore();
 
+  let entrando = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (entrando) return; // evita login duplicado (Enter + toque no botão)
+    entrando = true;
+    const botao = form.querySelector('button[type="submit"]');
+    botao.disabled = true;
     show("Entrando…", true);
     const email = form.email.value.trim();
     const password = form.password.value;
+    const manter = form.keep.checked;
+    ls.set(LEMBRAR, manter ? "1" : "0");
+    if (manter) ls.set(EMAIL, email); else ls.del(EMAIL);
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    entrando = false;
+    botao.disabled = false;
     if (error) {
       if (/confirm/i.test(error.message)) return show("Conta ainda não confirmada: confirme o e-mail ou desligue \"Confirm email\" no Supabase.");
       return show("E-mail ou senha incorretos.");
