@@ -6,7 +6,32 @@ import { createDb, downloads } from "./storage.js";
 
 // App instalável e disponível offline (service worker em sw.js)
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch((e) => console.warn("Service worker:", e));
+  const sw = navigator.serviceWorker;
+  let reg = null;
+  sw.register("./sw.js", { updateViaCache: "none" })
+    .then((r) => { reg = r; r.update?.().catch(() => {}); })
+    .catch((e) => console.warn("Service worker:", e));
+  // Ao voltar para o app (iPad retoma sem reabrir), confere se há versão nova
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") reg?.update?.().catch(() => {});
+  });
+  // Versão nova publicada: logo ao abrir, recarrega sozinho; com o app já em uso,
+  // mostra um aviso para atualizar com um toque (não perde nada que esteja sendo digitado).
+  const abriuEm = Date.now();
+  const tinhaVersao = !!sw.controller;
+  let avisou = false;
+  sw.addEventListener("controllerchange", () => {
+    if (!tinhaVersao || avisou) return;
+    avisou = true;
+    if (Date.now() - abriuEm < 20000) { location.reload(); return; }
+    const el = document.createElement("button");
+    el.textContent = "Nova versão do app · toque para atualizar";
+    el.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:9001;" +
+      "padding:10px 16px;border-radius:999px;border:0;cursor:pointer;font:800 12px/1 'Open Sans',system-ui,sans-serif;" +
+      "background:#facc15;color:#18181b;box-shadow:0 6px 20px rgba(0,0,0,.45)";
+    el.onclick = () => location.reload();
+    document.body.appendChild(el);
+  });
 }
 
 const gate = document.getElementById("auth-gate");
@@ -114,7 +139,7 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     window.estudaiSignOut = async () => { saindo = true; await supabase.auth.signOut(); location.reload(); };
     statusPill(db);
     if (offline) console.info("EstudAI aberto sem conexão: usando os dados salvos no aparelho.");
-    await import("./app.js?v=20261206e");
+    await import("./app.js?v=20261206f");
   }
 
   // Usuário da sessão salva (para abrir offline, sem falar com o servidor)

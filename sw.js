@@ -1,11 +1,11 @@
 // Service worker do EstudAI: guarda o app no aparelho para abrir sem internet.
 // Os dados (Supabase) não passam por aqui: quem cuida deles offline é o storage.js.
-const VERSION = "estudai-20261206e";
+const VERSION = "estudai-20261206f";
 const SHELL = [
   "./",
   "./index.html",
-  "./boot.js?v=20261206e",
-  "./app.js?v=20261206e",
+  "./boot.js?v=20261206f",
+  "./app.js?v=20261206f",
   "./storage.js",
   "./config.js",
   "./vendor/supabase.js",
@@ -39,7 +39,8 @@ function timeout(ms) {
 // Rede primeiro (para receber atualizações); sem rede, usa o que está guardado.
 async function networkFirst(req, fallbackUrl) {
   const cache = await caches.open(VERSION);
-  const net = fetch(req).then((res) => {
+  // "no-cache": sempre confere com o servidor (o GitHub Pages guarda a página por até 10 min)
+  const net = fetch(req, { cache: "no-cache" }).then((res) => {
     if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
     return res;
   });
