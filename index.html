@@ -37,8 +37,11 @@
       #auth-gate label.keep{display:flex;align-items:center;gap:10px;color:#d4d4d8;font-size:14px;margin:2px 0 14px;cursor:pointer;user-select:none}
       #auth-gate label.keep input{width:20px;height:20px;margin:0;padding:0;accent-color:#facc15;flex:none}
       #auth-gate button:disabled{opacity:.6;cursor:default}
+      /* Menu do topo: nunca empurra a página para os lados; no tablet em pé as abas ficam mais compactas */
+      @media (min-width:48rem){.nav-left{flex-shrink:0}.nav-right{min-width:0}.nav-tabs{min-width:0;flex-shrink:1;scrollbar-width:none}.nav-tabs::-webkit-scrollbar{display:none}}
+      @media (min-width:48rem) and (max-width:79.99rem){.nav-bar{padding-left:1.25rem!important;padding-right:1.25rem!important}.nav-left{gap:.75rem!important}.nav-tab{font-size:9.5px!important;padding-left:.5rem!important;padding-right:.5rem!important;letter-spacing:.03em!important}.nav-tabs{margin-right:.25rem!important}.nav-sep{display:none!important}}
     </style>
-    <script type="module" src="boot.js?v=20261206d"></script>
+    <script type="module" src="boot.js?v=20261206e"></script>
 
   <style rel="stylesheet" crossorigin>@import"https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap";/*!
 * Quill Editor v2.0.3
