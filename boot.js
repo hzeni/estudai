@@ -1,8 +1,13 @@
 // Inicialização do EstudAI 4.0: login no Supabase e carregamento do app.
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+// supabase-js fica no próprio site (vendor/) para o app abrir sem internet
+import { createClient } from "./vendor/supabase.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 import { createDb, downloads } from "./storage.js";
-import { runMigration } from "./migrate.js";
+
+// App instalável e disponível offline (service worker em sw.js)
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch((e) => console.warn("Service worker:", e));
+}
 
 const gate = document.getElementById("auth-gate");
 const form = document.getElementById("auth-form");
@@ -64,32 +69,82 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: STORAGE_KEY, storage: authStorage },
   });
 
+  // Indicador discreto: sem internet / alterações aguardando envio
+  function statusPill(db) {
+    const el = document.createElement("div");
+    el.id = "sync-pill";
+    el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9000;display:none;align-items:center;gap:8px;" +
+      "padding:7px 12px;border-radius:999px;font:700 11px/1 'Open Sans',system-ui,sans-serif;letter-spacing:.02em;" +
+      "background:#18181b;border:1px solid #3f3f46;color:#e4e4e7;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer";
+    el.title = "Toque para tentar sincronizar agora";
+    el.onclick = () => db.syncNow();
+    document.body.appendChild(el);
+    db.onStatus(({ online, pending }) => {
+      if (online && !pending) { el.style.display = "none"; return; }
+      el.style.display = "flex";
+      const dot = `<span style="width:8px;height:8px;border-radius:50%;background:${online ? "#38bdf8" : "#f59e0b"}"></span>`;
+      const fila = pending ? `${pending} ${pending === 1 ? "alteração" : "alterações"} a enviar` : "dados salvos no aparelho";
+      el.innerHTML = dot + (online ? `Sincronizando… ${fila}` : `Offline · ${fila}`);
+    });
+  }
+
   let started = false;
-  async function start(session) {
+  async function start(session, offline = false) {
     if (started) return;
     started = true;
     gate.hidden = true;
     const db = createDb(supabase, session.user.id);
     const services = { db, downloads, desktop: null };
     window.claude = { use: async (name) => services[name] ?? null };
-    window.estudaiSignOut = async () => { await supabase.auth.signOut(); location.reload(); };
-    await import("./app.js?v=20261205a");
-    runMigration(db).catch((e) => console.warn("Migração:", e));
+    window.estudaiSignOut = async () => { saindo = true; await supabase.auth.signOut(); location.reload(); };
+    statusPill(db);
+    if (offline) console.info("EstudAI aberto sem conexão: usando os dados salvos no aparelho.");
+    await import("./app.js?v=20261206a");
+  }
+
+  // Usuário da sessão salva (para abrir offline, sem falar com o servidor)
+  function storedUserId(raw) {
+    try {
+      const v = typeof raw === "string" ? JSON.parse(raw) : raw;
+      return v?.user?.id || v?.currentSession?.user?.id || null;
+    } catch { return null; }
   }
 
   // Se o login for renovado a qualquer momento (ex.: a internet voltou), entra direto.
+  let saindo = false;
   supabase.auth.onAuthStateChange((event, session) => {
-    if (session && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION")) start(session);
+    if (session && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION")) {
+      if (started) gate.hidden = true; // login renovado com o app já aberto
+      start(session);
+    }
+    // Sessão perdida com o app aberto (ex.: login revogado): pede para entrar de novo,
+    // sem perder o que está salvo no aparelho e na fila de envio.
+    if (event === "SIGNED_OUT" && started && !saindo) {
+      gate.hidden = false;
+      form.hidden = false;
+      show("Sua sessão expirou. Entre de novo para sincronizar.");
+    }
   });
 
   // Ao abrir: usa a sessão salva. Se a renovação falhar por rede (4G fraco, app acordando),
   // tenta de novo em vez de mostrar a tela de login.
   async function restore() {
-    const hasStored = (await authStorage.getItem(STORAGE_KEY)) != null;
+    const stored = await authStorage.getItem(STORAGE_KEY);
+    const hasStored = stored != null;
+    const offlineUid = storedUserId(stored);
+    // Sem internet e com login salvo: abre direto com os dados do aparelho
+    if (offlineUid && navigator.onLine === false) return start({ user: { id: offlineUid } }, true);
     for (let i = 0; i < (hasStored ? 6 : 1); i++) {
-      const { data, error } = await supabase.auth.getSession();
-      if (data.session) return start(data.session);
+      const r = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise((res) => setTimeout(() => res({ data: {}, error: { message: "timeout" }, timeout: true }), 4000)),
+      ]);
+      const { data, error } = r;
+      if (data?.session) return start(data.session);
       if (!hasStored || (await authStorage.getItem(STORAGE_KEY)) == null) break; // sessão inválida de verdade
+      // Login salvo, mas o servidor não respondeu (sem internet): entra offline.
+      // A sessão é renovada sozinha quando a conexão voltar.
+      if (offlineUid) return start({ user: { id: offlineUid } }, true);
       if (i === 0) { gate.hidden = false; form.hidden = true; show("Reconectando…", true); }
       if (error) console.warn("Sessão:", error.message);
       await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
@@ -116,6 +171,7 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
       if (/confirm/i.test(error.message)) return show("Conta ainda não confirmada: confirme o e-mail ou desligue \"Confirm email\" no Supabase.");
       return show("E-mail ou senha incorretos.");
     }
+    gate.hidden = true;
     start(data.session);
   });
 
