@@ -139,7 +139,7 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     window.estudaiSignOut = async () => { saindo = true; await supabase.auth.signOut(); location.reload(); };
     statusPill(db);
     if (offline) console.info("EstudAI aberto sem conexão: usando os dados salvos no aparelho.");
-    await import("./app.js?v=20261207a");
+    await import("./app.js?v=20261207b");
   }
 
   // Usuário da sessão salva (para abrir offline, sem falar com o servidor)
