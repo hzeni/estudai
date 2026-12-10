@@ -180,6 +180,14 @@ export function createDb(supabase, userId) {
   let online = typeof navigator === "undefined" || navigator.onLine !== false;
   let flushing = null;
   let syncing = null;
+  // Relógio de gravações: cada gravação local (e cada envio concluído) marca o caminho.
+  // Uma leitura do servidor iniciada antes dessa marca pode trazer a versão antiga
+  // e não pode sobrescrever a cópia local.
+  let clock = 0;
+  const touched = new Map(); // caminho -> valor do relógio na última gravação
+  const touch = (p) => touched.set(p, ++clock);
+  const changedSince = (p, t0) => pending.has(p) || (touched.get(p) || 0) > t0;
+  const hasPendingUnder = (parent) => { for (const p of pending.keys()) if (parentOf(p) === parent) return true; return false; };
 
   const ready = cache.outboxAll().then((items) => { for (const it of items) pending.set(it.path, (pending.get(it.path) || 0) + 1); }).catch(() => {});
 
@@ -212,9 +220,10 @@ export function createDb(supabase, userId) {
   async function fetchDoc(path) {
     await ready;
     if (!pending.has(path) && mayTry()) {
+      const t0 = clock;
       try {
         const { data } = await remote(supabase.from(TABLE).select("path,data").eq("user_id", userId).eq("path", path).maybeSingle());
-        if (!pending.has(path)) {
+        if (!changedSince(path, t0)) {
           if (data) await cache.put([{ path, data: data.data }]); else await cache.del([path]);
           return { row: data, fromCache: false };
         }
@@ -228,7 +237,10 @@ export function createDb(supabase, userId) {
     await ready;
     let rows = null;
     let fromCache = true;
-    if (mayTry()) {
+    // Com gravação local ainda não enviada nesta coleção, a cópia local é a versão certa:
+    // mostra na hora, sem esperar a rede.
+    if (mayTry() && !hasPendingUnder(path)) {
+      const t0 = clock;
       try {
         const got = [];
         const page = 1000;
@@ -239,12 +251,12 @@ export function createDb(supabase, userId) {
         }
         const server = new Set(got.map((r) => r.path));
         const cached = await cache.byParent(path);
-        await cache.del(cached.filter((c) => !server.has(c.path) && !pending.has(c.path)).map((c) => c.path));
-        await cache.put(got.filter((r) => !pending.has(r.path)).map((r) => ({ path: r.path, parent: path, data: r.data })));
-        rows = got;
+        // o que foi gravado aqui depois que a leitura começou vale sobre o que veio do servidor
+        const mexeu = cached.some((c) => changedSince(c.path, t0)) || got.some((r) => changedSince(r.path, t0)) || hasPendingUnder(path);
+        await cache.del(cached.filter((c) => !server.has(c.path) && !changedSince(c.path, t0)).map((c) => c.path));
+        await cache.put(got.filter((r) => !changedSince(r.path, t0)).map((r) => ({ path: r.path, parent: path, data: r.data })));
+        rows = mexeu ? null : got;
         fromCache = false;
-        // gravações locais ainda não enviadas valem sobre o que veio do servidor
-        if ([...pending.keys()].some((p) => parentOf(p) === path)) rows = null;
       } catch (e) { if (!e.retry) throw e; }
     }
     if (!rows) rows = (await cache.byParent(path)).map((r) => ({ path: r.path, data: r.data })).sort((a, b) => (a.path < b.path ? -1 : 1));
@@ -261,6 +273,7 @@ export function createDb(supabase, userId) {
     const mergeOnFlush = kind === "set" && !existed && !mayTry();
     await cache.writeAndQueue(kind, path, clone(data), { mergeOnFlush });
     pending.set(path, (pending.get(path) || 0) + 1);
+    touch(path);
     emit();
     notify(path);
     flush();
@@ -292,6 +305,7 @@ export function createDb(supabase, userId) {
             } else {
               await remote(supabase.from(TABLE).delete().eq("user_id", userId).eq("path", it.path), WRITE_TIMEOUT);
             }
+            touch(it.path);
           } catch (e) {
             if (e.retry) { parou = true; break; } // sem conexão: tenta de novo depois
             console.error("Não foi possível salvar", it.path, e);
@@ -333,15 +347,16 @@ export function createDb(supabase, userId) {
             let q = supabase.from(TABLE).select("path,parent,data,updated_at").eq("user_id", userId);
             q = f.like ? q.like("parent", "%notes_chunks") : q.not("parent", "like", "%notes_chunks");
             if (since) q = q.gt("updated_at", since);
+            const t0 = clock;
             const { data } = await remote(q.order("path").range(from, from + f.page - 1), 30000);
-            await cache.put(data.filter((r) => !pending.has(r.path)).map((r) => ({ path: r.path, parent: r.parent, data: r.data })));
+            await cache.put(data.filter((r) => !changedSince(r.path, t0)).map((r) => ({ path: r.path, parent: r.parent, data: r.data })));
             for (const r of data) { seen.add(r.path); if (!maxTs || r.updated_at > maxTs) maxTs = r.updated_at; }
             if (data.length < f.page) break;
           }
           if (full) {
             const local = await cache.allPaths();
             const daFase = (p) => p.includes("/notes_chunks/") === f.like;
-            await cache.del(local.filter((p) => daFase(p) && !seen.has(p) && !pending.has(p)));
+            await cache.del(local.filter((p) => daFase(p) && !seen.has(p) && !pending.has(p) && !touched.has(p)));
             await cache.setMeta("lastFull:" + f.nome, Date.now());
           }
           if (maxTs) {
