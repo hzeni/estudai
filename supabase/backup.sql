@@ -1,6 +1,7 @@
 -- Backup diário do EstudAI (aplicado no Supabase em 04/12/2026).
 -- Todo dia às 23h (Brasília), se o app foi usado naquele dia, copia a tabela docs
--- para backup.snapshots e mantém só os 3 backups mais recentes.
+-- para backup.snapshots e mantém só o backup mais recente (o do último dia de uso).
+-- Até 10/12/2026 eram 3 backups; reduzido para 1 para economizar espaço no banco.
 -- Ver estado:   select backup_date, count(*) from backup.snapshots group by 1;
 -- Rodar à mão:  select backup.run_daily();
 -- Agendamento:  cron 'estudai-backup-diario' = '0 2 * * *' (UTC)
