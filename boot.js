@@ -2,7 +2,7 @@
 // supabase-js fica no próprio site (vendor/) para o app abrir sem internet
 import { createClient } from "./vendor/supabase.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { createDb, downloads } from "./storage.js?v=20261210f";
+import { createDb, downloads } from "./storage.js?v=20261210g";
 
 // App instalável e disponível offline (service worker em sw.js)
 if ("serviceWorker" in navigator) {
@@ -144,7 +144,7 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
     window.estudaiSignOut = async () => { saindo = true; await supabase.auth.signOut(); location.reload(); };
     statusPill(db);
     if (offline) console.info("EstudAI aberto sem conexão: usando os dados salvos no aparelho.");
-    await import("./app.js?v=20261210f");
+    await import("./app.js?v=20261210g");
   }
 
   // Usuário da sessão salva (para abrir offline, sem falar com o servidor)
