@@ -14,7 +14,8 @@
   #lb-box .lb-close{top:calc(env(safe-area-inset-top,0px) + 14px);right:14px}
   #lb-box .lb-in{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);right:70px}
   #lb-box .lb-out{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);right:14px}
-  .ql-editor img{cursor:zoom-in}`;
+  .ql-editor img{cursor:zoom-in!important}
+  .blot-formatter__overlay{cursor:zoom-in}`;
   const st = document.createElement("style");
   st.textContent = css;
   document.head.appendChild(st);
