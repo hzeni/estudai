@@ -24,6 +24,12 @@
     <style>
       #auth-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#0a0a0a;font-family:"Open Sans",-apple-system,sans-serif;padding:24px}
       #auth-gate[hidden]{display:none}
+      /* Editar assunto: título, relevância/revisão e o X numa linha só (o X sempre no canto direito) */
+      .ea-head{display:flex;align-items:center;gap:.75rem 1rem;flex-wrap:wrap}
+      .ea-title{flex-shrink:0;order:1}
+      .ea-x{flex-shrink:0;order:2;margin-left:auto;margin-right:-.25rem}
+      .ea-ctrl{order:3;width:100%;display:flex;align-items:center;gap:.5rem .625rem;flex-wrap:wrap}
+      @media (min-width:48rem){.ea-head{flex-wrap:nowrap}.ea-ctrl{order:2;width:auto;flex:1 1 auto;min-width:0;justify-content:flex-end}.ea-x{order:3;margin-left:0}}
       /* Campos numéricos vazios mostram 0 (como se fosse o valor); ao clicar, o 0 some */
       input.estudai-num::placeholder{color:inherit;opacity:1}
       input.estudai-num:focus::placeholder{color:transparent}
@@ -44,10 +50,10 @@
       @media (min-width:48rem){.nav-left{flex-shrink:0}.nav-right{min-width:0}.nav-tabs{min-width:0;flex-shrink:1;scrollbar-width:none}.nav-tabs::-webkit-scrollbar{display:none}}
       @media (min-width:48rem) and (max-width:79.99rem){.nav-bar{padding-left:1.25rem!important;padding-right:1.25rem!important}.nav-left{gap:.75rem!important}.nav-tab{font-size:9.5px!important;padding-left:.5rem!important;padding-right:.5rem!important;letter-spacing:.03em!important}.nav-tabs{margin-right:.25rem!important}.nav-sep{display:none!important}}
     </style>
-    <script src="lightbox.js?v=20261214a" defer></script>
-    <script src="imagens.js?v=20261214a" defer></script>
-    <script src="editor.js?v=20261214a" defer></script>
-    <script type="module" src="boot.js?v=20261214a"></script>
+    <script src="lightbox.js?v=20261214b" defer></script>
+    <script src="imagens.js?v=20261214b" defer></script>
+    <script src="editor.js?v=20261214b" defer></script>
+    <script type="module" src="boot.js?v=20261214b"></script>
 
   <style rel="stylesheet" crossorigin>@import"https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap";/*!
 * Quill Editor v2.0.3
