@@ -216,3 +216,14 @@
   window.estudaiTabela = tabela;
   window.estudaiDivisoria = divisoria;
 })();
+
+/* Editor de anotações: o giro do mouse sobre a caixa de texto não rola a página de fundo,
+   nem quando o texto é curto e a caixa não tem rolagem própria (com texto longo, o CSS
+   overscroll-behavior:contain já segura a rolagem dentro da caixa). */
+(function(){
+  document.addEventListener("wheel", function(e){
+    if (e.ctrlKey) return;
+    var t = e.target && e.target.closest && e.target.closest(".notes-editor-quill .ql-editor");
+    if (t && t.scrollHeight <= t.clientHeight + 1) e.preventDefault();
+  }, { passive: false, capture: true });
+})();
