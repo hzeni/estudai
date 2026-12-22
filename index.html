@@ -49,14 +49,29 @@
       /* Menu do topo: nunca empurra a página para os lados; no tablet em pé as abas ficam mais compactas */
       @media (min-width:48rem){.nav-left{flex-shrink:0}.nav-right{min-width:0}.nav-tabs{min-width:0;flex-shrink:1;scrollbar-width:none}.nav-tabs::-webkit-scrollbar{display:none}}
       @media (min-width:48rem) and (max-width:79.99rem){.nav-bar{padding-left:1.25rem!important;padding-right:1.25rem!important}.nav-left{gap:.75rem!important}.nav-tab{font-size:9.5px!important;padding-left:.5rem!important;padding-right:.5rem!important;letter-spacing:.03em!important}.nav-tabs{margin-right:.25rem!important}.nav-sep{display:none!important}}
+      /* Dashboard: bloco "Visão geral" (quadradinhos + consistência dos últimos 6 meses) */
+      .vg-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+      @media (min-width:768px){.vg-grid{grid-template-columns:minmax(0,1fr) auto}.vg-sec{padding:16px!important}}
+      .vg-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}
+      @media (min-width:640px){.vg-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      .vg-cal{--c:8px;--g:2px}
+      @media (min-width:768px){.vg-cal{--c:12px;--g:3px}}
+      .vg-heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,var(--c));grid-auto-columns:var(--c);gap:var(--g)}
+      .vg-heat i{display:block;width:var(--c);height:var(--c);border-radius:2px;background:rgba(255,255,255,.06)}
+      .vg-heat i.l1{background:rgba(14,165,233,.35)}.vg-heat i.l2{background:#0ea5e9}.vg-heat i.l3{background:#7dd3fc}
+      .vg-heat i.fut{background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+      .vg-heat i.hoje{box-shadow:0 0 0 1px #facc15}
+      .vg-heat i.vazio{visibility:hidden}
+      .vg-months{display:grid;grid-auto-flow:column;grid-auto-columns:var(--c);gap:var(--g);height:12px;font-size:8px;font-weight:800;text-transform:uppercase;color:#52525b;margin-bottom:3px;white-space:nowrap}
+      .vg-wd{display:grid;grid-template-rows:repeat(7,var(--c));gap:var(--g);width:15px;margin-right:5px;flex:none;font-size:7px;font-weight:800;text-transform:uppercase;color:#52525b;line-height:var(--c)}
       /* Cabeçalho alinhado à mesma coluna central do conteúdo (1152px, com 24px de margem interna) */
       .nav-bar{padding-left:max(1rem,calc((100% - 72rem)/2 + 1.5rem))!important;padding-right:max(1rem,calc((100% - 72rem)/2 + 1.5rem))!important}
       @media (min-width:48rem){.nav-bar{padding-left:max(1.5rem,calc((100% - 72rem)/2 + 1.5rem))!important;padding-right:max(1.5rem,calc((100% - 72rem)/2 + 1.5rem))!important}.nav-right>.nav-sep:last-child{display:none!important}.nav-tabs{margin-right:.5rem!important}}
     </style>
-    <script src="lightbox.js?v=20261222i" defer></script>
-    <script src="imagens.js?v=20261222i" defer></script>
-    <script src="editor.js?v=20261222i" defer></script>
-    <script type="module" src="boot.js?v=20261222i"></script>
+    <script src="lightbox.js?v=20261222j" defer></script>
+    <script src="imagens.js?v=20261222j" defer></script>
+    <script src="editor.js?v=20261222j" defer></script>
+    <script type="module" src="boot.js?v=20261222j"></script>
 
   <style rel="stylesheet" crossorigin>@import"https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap";/*!
 * Quill Editor v2.0.3
