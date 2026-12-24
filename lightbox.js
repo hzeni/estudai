@@ -1,8 +1,9 @@
 // Visualizador de imagens das anotações: toque na imagem abre em tela cheia, com zoom.
 // Pinça (2 dedos) ou roda do mouse para zoom, arrastar para mover, toque duplo alterna zoom.
+// Setas ‹ › (ou ← → do teclado, ou deslizar para o lado) navegam entre as imagens da mesma anotação.
 (() => {
   const MIN = 1, MAX = 8;
-  let box, img, s = 1, tx = 0, ty = 0;
+  let box, img, s = 1, tx = 0, ty = 0, list = [], idx = 0;
   const pts = new Map();
   let prevDist = 0, prevMid = null, lastTap = 0, lastTapX = 0, lastTapY = 0, moved = false, downX = 0, downY = 0;
 
@@ -14,6 +15,11 @@
   #lb-box .lb-close{top:calc(env(safe-area-inset-top,0px) + 14px);right:14px}
   #lb-box .lb-in{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);right:70px}
   #lb-box .lb-out{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);right:14px}
+  #lb-box .lb-prev{bottom:calc(env(safe-area-inset-bottom,0px) + 74px);right:70px}
+  #lb-box .lb-next{bottom:calc(env(safe-area-inset-bottom,0px) + 74px);right:14px}
+  #lb-box .lb-btn:disabled{opacity:.3;cursor:default}
+  #lb-box .lb-count{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 130px);right:14px;width:100px;text-align:center;color:#d4d4d8;font:600 13px/1 "Open Sans",sans-serif;background:rgba(24,24,27,.85);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:6px 0;z-index:2}
+  #lb-box.lb-one .lb-prev,#lb-box.lb-one .lb-next,#lb-box.lb-one .lb-count{display:none}
   .ql-editor img{cursor:zoom-in!important}
   .blot-formatter__overlay{cursor:zoom-in}`;
   const st = document.createElement("style");
@@ -43,14 +49,30 @@
     s = ns;
   }
 
-  function open(src) {
+  function show(i) {
+    if (!box || i < 0 || i >= list.length) return;
+    idx = i;
+    s = 1; tx = 0; ty = 0;
+    img.style.transition = "none";
+    img.style.transform = "";
+    img.src = list[idx];
+    box.querySelector(".lb-prev").disabled = idx === 0;
+    box.querySelector(".lb-next").disabled = idx === list.length - 1;
+    box.querySelector(".lb-count").textContent = `${idx + 1} / ${list.length}`;
+  }
+  function go(d) { show(idx + d); }
+
+  function open(src, srcs, at) {
     if (box) close();
     s = 1; tx = 0; ty = 0; pts.clear();
+    list = srcs && srcs.length ? srcs : [src];
+    idx = at != null && list[at] === src ? at : Math.max(0, list.indexOf(src));
     box = document.createElement("div");
     box.id = "lb-box";
-    box.innerHTML = `<img alt=""><button class="lb-btn lb-close" aria-label="Fechar">✕</button><button class="lb-btn lb-in" aria-label="Aumentar">+</button><button class="lb-btn lb-out" aria-label="Diminuir">−</button>`;
+    box.innerHTML = `<img alt=""><button class="lb-btn lb-close" aria-label="Fechar">✕</button><span class="lb-count"></span><button class="lb-btn lb-prev" aria-label="Imagem anterior">‹</button><button class="lb-btn lb-next" aria-label="Próxima imagem">›</button><button class="lb-btn lb-in" aria-label="Aumentar">+</button><button class="lb-btn lb-out" aria-label="Diminuir">−</button>`;
     img = box.querySelector("img");
-    img.src = src;
+    if (list.length < 2) box.classList.add("lb-one");
+    show(idx);
     document.body.appendChild(box);
     document.documentElement.style.overflow = "hidden";
     requestAnimationFrame(() => box.classList.add("on"));
@@ -58,6 +80,8 @@
     box.querySelector(".lb-close").addEventListener("click", (e) => { e.stopPropagation(); close(); });
     box.querySelector(".lb-in").addEventListener("click", (e) => { e.stopPropagation(); const r = box.getBoundingClientRect(); zoomAt(s * 1.6, r.left + r.width / 2, r.top + r.height / 2); apply(true); });
     box.querySelector(".lb-out").addEventListener("click", (e) => { e.stopPropagation(); const r = box.getBoundingClientRect(); zoomAt(s / 1.6, r.left + r.width / 2, r.top + r.height / 2); apply(true); });
+    box.querySelector(".lb-prev").addEventListener("click", (e) => { e.stopPropagation(); go(-1); });
+    box.querySelector(".lb-next").addEventListener("click", (e) => { e.stopPropagation(); go(1); });
     box.querySelectorAll(".lb-btn").forEach((b) => b.addEventListener("pointerdown", (e) => e.stopPropagation()));
 
     box.addEventListener("pointerdown", down);
@@ -67,19 +91,26 @@
     box.addEventListener("wheel", wheel, { passive: false });
     box.addEventListener("gesturestart", (e) => e.preventDefault());
     box.addEventListener("gesturechange", (e) => e.preventDefault());
-    document.addEventListener("keydown", key);
+    document.addEventListener("keydown", key, true);
   }
   function close() {
     if (!box) return;
-    document.removeEventListener("keydown", key);
+    document.removeEventListener("keydown", key, true);
     box.remove();
     box = img = null;
     document.documentElement.style.overflow = "";
   }
   function key(e) {
+    if (!box) return;
+    let ok = true;
     if (e.key === "Escape") close();
+    else if (e.key === "ArrowLeft") go(-1);
+    else if (e.key === "ArrowRight") go(1);
     else if (e.key === "+" || e.key === "=") { const r = box.getBoundingClientRect(); zoomAt(s * 1.6, r.left + r.width / 2, r.top + r.height / 2); apply(true); }
     else if (e.key === "-") { const r = box.getBoundingClientRect(); zoomAt(s / 1.6, r.left + r.width / 2, r.top + r.height / 2); apply(true); }
+    else ok = false;
+    // não deixa a tecla chegar ao editor que está por baixo
+    if (ok) { e.preventDefault(); e.stopPropagation(); }
   }
   function pair() {
     const [a, b] = [...pts.values()];
@@ -111,7 +142,13 @@
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
     if (pts.size === 1) { prevDist = 0; return; }
-    if (pts.size > 0 || moved) return;
+    if (pts.size > 0) return;
+    if (moved) {
+      // deslizar para o lado (sem zoom) troca de imagem
+      const dx = e.clientX - downX, dy = e.clientY - downY;
+      if (s === MIN && list.length > 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+      return;
+    }
     const now = Date.now();
     if (now - lastTap < 300 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 30) {
       lastTap = 0;
@@ -141,6 +178,11 @@
     else if (t.classList.contains("blot-formatter__overlay")) {
       alvo = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.tagName === "IMG" && el.closest(".ql-editor"));
     }
-    if (alvo && alvo.src) open(alvo.currentSrc || alvo.src);
+    if (alvo && alvo.src) {
+      const src = alvo.currentSrc || alvo.src;
+      const ed = alvo.closest(".ql-editor");
+      const imgs = ed ? [...ed.querySelectorAll("img")].filter((i) => i.currentSrc || i.src) : [alvo];
+      open(src, imgs.map((i) => i.currentSrc || i.src), Math.max(0, imgs.indexOf(alvo)));
+    }
   }, true);
 })();

@@ -1,15 +1,15 @@
 // Service worker do EstudAI: guarda o app no aparelho para abrir sem internet.
 // Os dados (Supabase) não passam por aqui: quem cuida deles offline é o storage.js.
-const VERSION = "estudai-20261222n";
+const VERSION = "estudai-20261224a";
 const SHELL = [
   "./",
   "./index.html",
-  "./boot.js?v=20261222n",
-  "./app.js?v=20261222n",
-  "./storage.js?v=20261222n",
-  "./lightbox.js?v=20261222n",
-  "./imagens.js?v=20261222n",
-  "./editor.js?v=20261222n",
+  "./boot.js?v=20261224a",
+  "./app.js?v=20261224a",
+  "./storage.js?v=20261224a",
+  "./lightbox.js?v=20261224a",
+  "./imagens.js?v=20261224a",
+  "./editor.js?v=20261224a",
   "./config.js",
   "./vendor/supabase.js",
   "./manifest.webmanifest",
