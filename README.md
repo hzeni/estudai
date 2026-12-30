@@ -9,6 +9,9 @@ com os dados guardados no Supabase (cada usuário só enxerga os próprios dados
 - `sw.js` – service worker: guarda o app no aparelho para abrir sem internet
 - `vendor/supabase.js` – biblioteca do Supabase servida pelo próprio site (funciona offline)
 - `app.js` – o aplicativo (versão compilada)
+- `leiseca.js` – aba Lei Seca (leitura das leis, grifos, andamento)
+- `supabase/functions/leis-planalto/` – função que importa a lei do Planalto, limpa o texto e confere mudanças toda semana
+- `supabase/leis.sql` – estrutura interna usada por essa função
 - `config.js` – endereço e chave pública do projeto Supabase
 - `supabase/schema.sql` – estrutura do banco (rodar uma vez no SQL Editor)
 

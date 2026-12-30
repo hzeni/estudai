@@ -2,7 +2,7 @@
 // supabase-js fica no próprio site (vendor/) para o app abrir sem internet
 import { createClient } from "./vendor/supabase.js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { createDb, downloads } from "./storage.js?v=20261230d";
+import { createDb, downloads } from "./storage.js?v=20261230e";
 
 // App instalável e disponível offline (service worker em sw.js)
 if ("serviceWorker" in navigator) {
@@ -141,10 +141,19 @@ if (SUPABASE_URL.startsWith("COLE_AQUI")) {
       if (error) throw error;
       return data;
     };
+    // Aba Lei Seca: conferir o texto no Planalto / aplicar a mudança (função leis-planalto)
+    window.estudaiLeis = async (acao, lei) => {
+      const { data, error } = await supabase.functions.invoke("leis-planalto", { body: { acao, lei } });
+      if (error) {
+        const r = await error.context?.json?.().catch(() => null);
+        throw new Error(r?.erro ? `Não consegui conferir: ${r.erro}.` : "Não consegui falar com o servidor. Tente de novo daqui a pouco.");
+      }
+      return data;
+    };
     window.estudaiSignOut = async () => { saindo = true; await supabase.auth.signOut(); location.reload(); };
     statusPill(db);
     if (offline) console.info("EstudAI aberto sem conexão: usando os dados salvos no aparelho.");
-    await import("./app.js?v=20261230d");
+    await import("./app.js?v=20261230e");
   }
 
   // Usuário da sessão salva (para abrir offline, sem falar com o servidor)
