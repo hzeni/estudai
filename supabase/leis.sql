@@ -11,5 +11,5 @@ create table if not exists leis.registro (id bigint generated always as identity
 -- Conferir à mão:      select leis.chamar('{"acao":"conferir_todas"}');
 -- Importar uma lei:    insert em leis.fontes e depois select leis.chamar('{"acao":"importar","lei":"ctn"}');
 -- Ver o histórico:     select * from leis.registro order by id desc limit 10;
--- Agendamento semanal (segunda-feira, 5h de Brasília = 8h UTC). Em 30/12/2026 ainda PENDENTE de confirmação:
+-- Agendamento semanal (segunda-feira, 5h de Brasília = 8h UTC). Ligado em 30/12/2026:
 --   select cron.schedule('estudai-leis-semanal', '0 8 * * 1', $$select leis.chamar('{"acao":"conferir_todas"}'::jsonb)$$);

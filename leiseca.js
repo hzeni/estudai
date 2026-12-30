@@ -77,6 +77,7 @@
       }
       if (desc.length) { carregando[l.id] = null; if (!S.partes[l.id]) S.falta = true; if (Object.keys(p).length === 0) { redesenha(); return; } }
       S.partes[l.id] = { v, p, arts, pal }; S.falta = false;
+      const aj = prog(l.id).ajuste; if (aj && aj.v !== v && !desc.length && S.grifos[l.id]) ajustaGrifos(l, Object.values(p));
       redesenha();
     }).catch(() => { carregando[l.id] = null; });
   }
@@ -184,7 +185,7 @@
       <button type="button" class="ls-voltar" data-a="home">${I.volta} Lei Seca</button>
       <header class="ls-cab"><h2>${esc(l.titulo)}</h2><p>${esc(l.norma)} · ${l.totalArts} artigos em vigor · ${p.volta}ª leitura</p></header>
       ${l.aviso ? `<div class="ls-card ls-faixa"><div class="ls-cresce"><b>O texto oficial mudou em ${l.aviso.n} ${l.aviso.n === 1 ? "artigo" : "artigos"}.</b><div class="ls-sub">Veja o antes e o depois. O texto daqui só muda se você confirmar.</div></div><button type="button" class="ls-btn" data-a="mudancas">Ver mudanças</button></div>` : ""}
-      ${perd.length ? `<div class="ls-card ls-faixa"><div class="ls-cresce"><b>${perd.length} ${perd.length === 1 ? "grifo ficou" : "grifos ficaram"} em trecho que mudou.</b>${perd.map((x) => `<div class="ls-sub">${esc(x.r)}: “${esc(x.q)}”</div>`).join("")}</div><button type="button" class="ls-btn" data-a="perdidos">Entendi</button></div>` : ""}
+      ${perd.length ? `<div class="ls-card ls-faixa"><div class="ls-cresce"><b>${perd.length} ${perd.length === 1 ? "grifo saiu porque o trecho deixou" : "grifos saíram porque os trechos deixaram"} de existir na lei.</b>${perd.map((x) => `<div class="ls-sub">${esc(x.r)}${x.m ? ` (${esc(x.m)})` : ""}: “${esc(x.q)}”</div>`).join("")}</div><button type="button" class="ls-btn" data-a="perdidos">Entendi</button></div>` : ""}
       <div class="ls-linha ls-acoes">
         <button type="button" class="ls-btn ls-prim" data-a="agora" data-lei="${esc(l.id)}">${I.play} Continuar leitura</button>
         <button type="button" class="ls-btn" data-a="grifos">${I.caneta} Meus grifos${g ? ` (${g})` : ""}</button>
@@ -283,9 +284,13 @@
     return sec;
   }
   const nota = (n) => cria("small", "ls-nota" + (n.rec ? " novo" : ""), n.t);
+  const naTela = (t, rs) => (rs || []).map((r) => {
+    if (!r[4] || t.slice(r[0], r[1]) === r[4]) return r;
+    const i = t.indexOf(r[4]); return i >= 0 ? [i, i + r[4].length, r[2], r[3], r[4]] : null;
+  }).filter(Boolean);
   function pinta(el, t, rs) {
     el.textContent = ""; let k = 0;
-    for (const r of [...(rs || [])].sort((a, b) => a[0] - b[0])) {
+    for (const r of naTela(t, rs).sort((a, b) => a[0] - b[0])) {
       const s = Math.max(k, r[0]), e = Math.min(t.length, r[1]); if (e <= s) continue;
       if (s > k) el.append(t.slice(k, s));
       const m = cria("mark", "", t.slice(s, e)); m.dataset.c = r[2]; m.dataset.g = r[3]; m.title = "Dois cliques para apagar"; el.append(m); k = e;
@@ -319,7 +324,7 @@
     const l = lei(), av = S.avisos[l.id];
     raiz.innerHTML = `<div class="ls-wrap">
       <button type="button" class="ls-voltar" data-a="voltalei">${I.volta} ${esc(l.titulo)}</button>
-      <header class="ls-cab"><h2>Mudanças no texto oficial</h2><p>${av ? `Encontradas em ${data(av.em, true)}. Se o edital já saiu, confira a data da alteração antes de trocar: mudança posterior ao edital costuma ficar fora da prova.` : "Carregando…"}</p></header>
+      <header class="ls-cab"><h2>Mudanças no texto oficial</h2><p>${av ? `Encontradas em ${data(av.em, true)}. Se o edital já saiu, confira a data da alteração antes de trocar: mudança posterior ao edital costuma ficar fora da prova. Seus grifos continuam em tudo o que permanecer no texto.` : "Carregando…"}</p></header>
       ${(av?.itens || []).map((x) => { const [a, b] = x.antes && x.depois ? difere(x.antes, x.depois) : [esc(x.antes), esc(x.depois)];
         return `<section class="ls-card ls-mud"><div class="ls-h3">${esc(x.r)} <span class="ls-sub">${esc(x.tipo)}</span></div>
           ${x.antes ? `<div class="ls-mini">Como está no app</div><div class="ls-antes">${a}</div>` : ""}${x.depois ? `<div class="ls-mini">Como está no Planalto</div><div class="ls-antes">${b}</div>` : ""}</section>`; }).join("")}
@@ -365,7 +370,7 @@
     for (const x of ts) {
       const g = (mapa[x.art] ||= JSON.parse(JSON.stringify(S.grifos[l.id]?.[x.art] || {})));
       let { s, e } = x; const novo = [];
-      for (const r of g[x.d] || []) {
+      for (const r of naTela(x.t, g[x.d])) {
         if (r[1] < s || r[0] > e || (r[2] !== cor && (r[1] === s || r[0] === e))) { novo.push(r); continue; }
         if (r[2] === cor) { s = Math.min(s, r[0]); e = Math.max(e, r[1]); une.add(r[3]); continue; } // mesma cor: emenda
         if (r[0] < s) novo.push([r[0], s, r[2], r[3], x.t.slice(r[0], s)]);
@@ -467,29 +472,95 @@
     aplicar: async (b) => {
       const l = lei(); b.disabled = true; b.textContent = "Atualizando…";
       try {
+        guardaParaAjuste(l);
         await chama("aplicar", l);
-        const q = await db.collection(`leis/${l.id}/partes`).get(), novo = {};
-        for (const d of q.docs) for (const a of d.data().arts) for (const x of a.d || []) novo[x.id] = x.t;
-        reposiciona(l, novo); S.partes[l.id] = null; carregando[l.id] = null; S.avisos[l.id] = null;
-        db.syncNow?.(); toast("Texto atualizado."); vai("lei");
+        const q = await db.collection(`leis/${l.id}/partes`).get();
+        const res = ajustaGrifos(l, q.docs.map((d) => d.data()));
+        S.partes[l.id] = null; carregando[l.id] = null; S.avisos[l.id] = null;
+        db.syncNow?.(); toast(res?.mexidos ? "Texto atualizado, com os grifos ajustados ao novo texto." : "Texto atualizado. Seus grifos continuam no lugar."); vai("lei");
       } catch (e) { toast(e.message); if (b.isConnected) { b.disabled = false; b.textContent = "Atualizar o texto"; } }
     },
   };
-  // Depois de trocar o texto: cada grifo continua no mesmo trecho; o que sumiu vai para a lista de "remarcar"
-  function reposiciona(l, novo) {
-    const mapa = {}, perd = [], P = S.partes[l.id];
-    for (const [art, g] of Object.entries(S.grifos[l.id] || {})) {
-      const n = {}; let mexeu = false;
-      for (const [d, rs] of Object.entries(g)) for (const r of rs) {
-        const t = novo[d] ?? "", q = r[4] || "";
-        if (q && t.slice(r[0], r[1]) === q) { (n[d] ||= []).push(r); continue; }
-        mexeu = true; const i = q ? t.indexOf(q) : -1;
-        if (i >= 0) (n[d] ||= []).push([i, i + q.length, r[2], r[3], q]); else perd.push({ art, r: P?.arts[art]?.r || art, q });
-      }
-      if (mexeu) mapa[art] = n;
+  /* Depois de trocar o texto oficial, os grifos acompanham o que continuou na lei:
+     - texto igual: nada muda;
+     - parte alterada: sai só o grifo das palavras que deixaram de existir, o resto continua marcado;
+     - dispositivo que mudou de número (ex.: inciso V virou VI): o grifo vai junto;
+     - só perde o grifo o que foi revogado ou totalmente reescrito, e mesmo assim o trecho fica listado na página da lei. */
+  const palavras = (t) => [...t.matchAll(/[\p{L}\p{N}ºª°§%]+|[^\s\p{L}\p{N}]/gu)].map((m) => ({ w: m[0].toLowerCase(), s: m.index, e: m.index + m[0].length }));
+  function alinha(A, B) { // maior sequência comum de palavras: índice antigo -> índice novo
+    const n = A.length, m = B.length, T = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1)), par = new Map();
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) T[i][j] = A[i].w === B[j].w ? T[i + 1][j + 1] + 1 : Math.max(T[i + 1][j], T[i][j + 1]);
+    for (let i = 0, j = 0; i < n && j < m;) if (A[i].w === B[j].w && T[i][j] === T[i + 1][j + 1] + 1) par.set(i++, j++); else if (T[i + 1][j] >= T[i][j + 1]) i++; else j++;
+    return par;
+  }
+  const parecido = (a, b) => { const A = palavras(a), B = palavras(b); return A.length + B.length ? (2 * alinha(A, B).size) / (A.length + B.length) : 1; };
+  // trechos do grifo [s,e) do texto antigo que continuam no texto novo
+  function transporta(velho, novo, s, e) {
+    if (velho === novo) return [[s, e]];
+    const A = palavras(velho), B = palavras(novo), par = alinha(A, B), dentro = [], out = [];
+    A.forEach((x, i) => { if (x.e > s && x.s < e) dentro.push(i); });
+    let c = null;
+    for (const i of dentro) {
+      const k = par.get(i); if (k === undefined) continue;
+      const ini = B[k].s + Math.max(0, s - A[i].s), fim = B[k].e - Math.max(0, A[i].e - e);
+      if (c && k === c.k + 1) { c.e = fim; c.k = k; c.n++; c.forte ||= A[i].w.length > 3 || /\d/.test(A[i].w); }
+      else { c = { s: ini, e: fim, k, n: 1, forte: A[i].w.length > 3 || /\d/.test(A[i].w) }; out.push(c); }
+    }
+    // palavras soltas que só coincidem por acaso ("de", "a", "tributo") não contam como trecho mantido
+    return out.filter((x) => (x.n >= 3 && x.forte) || x.n * 2 >= dentro.length).map((x) => [x.s, x.e]);
+  }
+  // antes: { dispositivo: [artigo, texto] } do texto antigo; novo: { dispositivo: [artigo, texto] } do texto novo
+  function reposiciona(l, antes, novo) {
+    const atual = S.grifos[l.id] || {}, dest = {}, perd = [], porArt = {}; let mexidos = 0;
+    for (const [d, [a, t]] of Object.entries(novo)) (porArt[a] ||= []).push([d, t]);
+    const destino = {};
+    // Onde está agora o dispositivo antigo? Um vizinho que já existia com aquele texto não serve
+    // (incisos parecidos: se o II foi revogado, o grifo dele não pode pular para o III).
+    const acha = (d, art, velho) => {
+      if (destino[d] !== undefined) return destino[d];
+      const n = novo[d], irmaos = (porArt[art] || []).filter(([x, t]) => x !== d && antes[x]?.[1] !== t);
+      if (n && n[1] === velho) return (destino[d] = d);
+      const igual = irmaos.find(([, t]) => t === velho); if (igual) return (destino[d] = igual[0]); // só mudou de número
+      let melhor = null, nota = 0.6;
+      if (n) { const p = parecido(velho, n[1]); if (p >= nota) { melhor = d; nota = p; } }
+      for (const [x, t] of irmaos) { const p = parecido(velho, t); if (p > nota && p > (antes[x] ? parecido(antes[x][1], t) : 0)) { melhor = x; nota = p; } }
+      if (!melhor) melhor = Object.keys(novo).find((x) => novo[x][1] === velho && antes[x]?.[1] !== velho) || null; // foi para outro artigo
+      if (!melhor && n && transporta(velho, n[1], 0, velho.length).length) melhor = d; // muito alterado, mas ainda com trechos em comum
+      return (destino[d] = melhor);
+    };
+    for (const [art, g] of Object.entries(atual)) for (const [d, rs] of Object.entries(g)) for (const r of rs) {
+      const velho = antes[d]?.[1] ?? null, para = velho === null ? (novo[d] ? d : null) : acha(d, art, velho);
+      const t = para ? novo[para][1] : "";
+      let ts = [];
+      if (para && velho !== null) ts = transporta(velho, t, r[0], r[1]);
+      else if (para) { const i = t.slice(r[0], r[1]) === r[4] ? r[0] : t.indexOf(r[4] || "\u0000"); if (i >= 0) ts = [[i, i + r[4].length]]; }
+      if (!ts.length) { perd.push({ art, r: antes[d]?.[2] || art, q: r[4] || "", m: novo[d] ? "trecho reescrito" : "revogado" }); mexidos++; continue; }
+      if (ts.length > 1 || para !== d || t.slice(ts[0][0], ts[0][1]) !== r[4]) mexidos++;
+      const dg = ((dest[novo[para][0]] ||= {})[para] ||= []);
+      for (const [a, b] of ts) dg.push([a, b, r[2], r[3], t.slice(a, b)]);
+    }
+    const mapa = {};
+    for (const art of new Set([...Object.keys(atual), ...Object.keys(dest)])) {
+      const n = Object.fromEntries(Object.entries(dest[art] || {}).map(([d, rs]) => [d, rs.sort((x, y) => x[0] - y[0])]));
+      if (JSON.stringify(n) !== JSON.stringify(atual[art] || {})) mapa[art] = n;
     }
     if (Object.keys(mapa).length) gravaGrifos(l.id, mapa);
-    if (perd.length) { const p = prog(l.id); gravaProg(l.id, { ...p, perdidos: [...(p.perdidos || []), ...perd] }); }
+    return { perd, mexidos };
+  }
+  const rotulo = (a, x) => [a.r, ...a.d.slice(1).filter((y) => y.r && (x.id === y.id || x.id.startsWith(y.id + "-"))).map((y) => y.r.replace(/ –$|\.$|\)$/, ""))].join(", ");
+  const textos = (partes, rot) => { const m = {}; for (const p of partes) for (const a of p.arts) for (const x of a.d || []) m[x.id] = rot ? [a.id, x.t, rotulo(a, x)] : [a.id, x.t]; return m; };
+  // O texto antigo dos trechos grifados fica guardado até o ajuste terminar: se o app fechar no meio, ele continua ao reabrir
+  function guardaParaAjuste(l) {
+    const P = S.partes[l.id]; if (!P) throw new Error("O texto ainda está abrindo. Tente de novo em instantes.");
+    const todos = textos(Object.values(P.p), true), t = {};
+    for (const [d, x] of Object.entries(todos)) if (S.grifos[l.id]?.[x[0]]) t[d] = x;
+    if (Object.keys(t).length) gravaProg(l.id, { ...prog(l.id), ajuste: { v: versao(l), t } });
+  }
+  function ajustaGrifos(l, partesNovas) {
+    const p = prog(l.id); if (!p.ajuste) return null;
+    const res = reposiciona(l, p.ajuste.t, textos(partesNovas)), n = { ...p, perdidos: [...(p.perdidos || []), ...res.perd] };
+    delete n.ajuste; if (!n.perdidos.length) delete n.perdidos;
+    gravaProg(l.id, n); return res;
   }
 
   function cliques(e) {
